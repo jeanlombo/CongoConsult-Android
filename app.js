@@ -57,7 +57,27 @@ function imageUrl(raw) {
   } catch { return ''; }
 }
 function emptyState(title, message) {return `<div class="empty-box"><div class="empty-symbol">✳</div><h3>${esc(title)}</h3><p>${esc(message)}</p></div>`;}
+
+// L'image d'accueil suit désormais l'image configurée sur le site PHP.
+// L'URL peut changer avec chaque tunnel Cloudflare ; currentSite() la résout.
+const localHeroImage = '/images/equipe.jpg';
+function updateHomeHero() {
+  const img = $('#home-hero-image');
+  if (!img) return;
+  const remote = imageUrl(data.company?.hero_image || '');
+  let nextSrc = localHeroImage;
+  if (remote) {
+    const u = new URL(remote);
+    // Version basée sur filemtime côté serveur : évite de garder l'ancienne image en cache.
+    const version = Number(data.company?.hero_image_version || 0);
+    u.searchParams.set('v', String(version || Date.now()));
+    nextSrc = u.toString();
+  }
+  if (img.getAttribute('src') !== nextSrc) img.setAttribute('src', nextSrc);
+}
+
 function render() {
+  updateHomeHero();
   $('#home-count-services').textContent=String(data.services.length).padStart(2,'0');
   $('#home-platforms').innerHTML=data.platforms.slice(0,3).map((p)=>`<button type="button" class="platform-mini" data-go="platforms"><div class="pm-icon">${svg(p.icon)}</div><strong>${esc(p.name)}</strong><small>${safeExternal(p.url)?'Accès disponible':'À configurer'}</small></button>`).join('');
   $('#home-services').innerHTML=data.services.slice(0,5).map((s)=>`<button type="button" class="service-card ${s.featured ? 'featured':''}" data-service="${esc(s.id)}" aria-label="Découvrir le service ${esc(s.title)}"><span class="service-symbol">${svg(s.icon)}</span><span class="service-card-copy"><strong>${esc(s.title)}</strong><span>${esc(s.description)}</span></span><span class="service-card-more">Voir le détail →</span></button>`).join('')||emptyState('Nos services','Aucun service disponible.');
@@ -181,6 +201,10 @@ document.addEventListener('click',(e)=>{
   if('article' in b.dataset){showArticle(Number(b.dataset.article));return;}
   if(b.dataset.external){openExternal(b.dataset.external);return;}
   if(b.dataset.config)configSheet();
+});
+$('#home-hero-image')?.addEventListener('error', (e) => {
+  const img = e.currentTarget;
+  if (img.getAttribute('src') !== localHeroImage) img.setAttribute('src', localHeroImage);
 });
 $('#search-services').addEventListener('input',e=>drawServiceList(e.target.value));
 $('#refresh-data').addEventListener('click',()=>loadData());
